@@ -239,7 +239,7 @@ fn write_ingredients(
             write!(
                 w,
                 r#"#ingredient("{}");"#,
-                escape_typst_string(&ingredient.display_name())
+                escape_typst_string(crate::ingredient_list_name(ingredient))
             )?;
             write!(
                 w,
@@ -252,7 +252,7 @@ fn write_ingredients(
             write!(
                 w,
                 r#"#ingredient("{}");"#,
-                escape_typst_string(&ingredient.display_name())
+                escape_typst_string(crate::ingredient_list_name(ingredient))
             )?;
         }
 
@@ -300,7 +300,7 @@ fn write_cookware(
         write!(
             w,
             r#"#cookware("{}");"#,
-            escape_typst_string(cw.display_name())
+            escape_typst_string(crate::cookware_list_name(cw))
         )?;
 
         if cw.modifiers().is_optional() {
@@ -383,7 +383,11 @@ fn write_step(w: &mut impl io::Write, step: &Step, recipe: &Recipe) -> io::Resul
             }
             &Item::Cookware { index } => {
                 let cw = &recipe.cookware[index];
-                write!(w, r#"#cookware("{}");"#, escape_typst_string(&cw.name))?;
+                write!(
+                    w,
+                    r#"#cookware("{}");"#,
+                    escape_typst_string(cw.display_name())
+                )?;
             }
             &Item::Timer { index } => {
                 let t = &recipe.timers[index];

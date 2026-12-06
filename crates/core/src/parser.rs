@@ -15,10 +15,20 @@ use cooklang::{
 use std::str::FromStr;
 use std::sync::LazyLock;
 
-/// The shared parser. Matches CookCLI's configuration exactly: no extensions,
+/// The extensions CookCLI parses with.
+///
+/// Only [`Extensions::COMPONENT_ALIAS`]: `@name|alias{}` gives an ingredient
+/// (or cookware) a display alias. The name before the `|` is what ingredient
+/// lists, merging and the aisle/pantry match on; the alias after it is what
+/// steps display (<https://github.com/cooklang/cookcli/issues/889>). Every
+/// other extension stays off — `@&` references, modes, inline quantities
+/// still need a spec change first (#219, #502).
+pub const EXTENSIONS: Extensions = Extensions::COMPONENT_ALIAS;
+
+/// The shared parser. Matches CookCLI's configuration exactly: [`EXTENSIONS`],
 /// default converter for unit support.
 pub static PARSER: LazyLock<CooklangParser> =
-    LazyLock::new(|| CooklangParser::new(Extensions::empty(), Converter::default()));
+    LazyLock::new(|| CooklangParser::new(EXTENSIONS, Converter::default()));
 
 /// The [`ParseOptions`] CookCLI parses with.
 ///
@@ -281,6 +291,67 @@ mod tests {
         let outcome = parse_recipe(GOOD, "simple", 1.0).expect("parses");
         assert_eq!(outcome.value.ingredients.len(), 1);
         assert!(outcome.diagnostics.is_empty());
+    }
+
+    /// `EXTENSIONS` enables `COMPONENT_ALIAS` (#889): `@name|alias{qty}` splits
+    /// into the canonical name and a display alias, for ingredients, cookware
+    /// and recipe references alike. Steps display the alias
+    /// (`display_name()`), lists key on the name.
+    #[test]
+    fn component_alias_splits_name_and_display_alias() {
+        let outcome = parse_recipe(
+            "Peel the @onion|onions{3} and fry in a #pan|big pan{}.\n\
+             Simmer with @@./sauce|sauce{100%ml}.\n",
+            "alias",
+            1.0,
+        )
+        .expect("parses");
+        let recipe = &outcome.value;
+
+        let onion = &recipe.ingredients[0];
+        assert_eq!(onion.name, "onion");
+        assert_eq!(onion.alias.as_deref(), Some("onions"));
+        assert_eq!(onion.display_name(), "onions");
+
+        assert_eq!(recipe.cookware[0].name, "pan");
+        assert_eq!(recipe.cookware[0].alias.as_deref(), Some("big pan"));
+        assert_eq!(recipe.cookware[0].display_name(), "big pan");
+
+        let sauce = &recipe.ingredients[1];
+        assert_eq!(sauce.name, "sauce", "the reference's last segment");
+        assert_eq!(sauce.alias.as_deref(), Some("sauce"));
+        assert!(sauce.reference.is_some(), "still a recipe reference");
+    }
+
+    /// Two spellings of one ingredient merge under the canonical name: both
+    /// keep their alias for step display, but group as one `onion`.
+    #[test]
+    fn aliased_occurrences_of_one_ingredient_group_by_name() {
+        let outcome = parse_recipe(
+            "Dice @onion|onions{1}. Fry the @onion|sliced onion{2}.\n",
+            "alias",
+            1.0,
+        )
+        .expect("parses");
+        let recipe = &outcome.value;
+        assert_eq!(recipe.ingredients.len(), 2, "default mode: two entries");
+        assert_eq!(recipe.ingredients[0].name, recipe.ingredients[1].name);
+        assert_ne!(
+            recipe.ingredients[0].display_name(),
+            recipe.ingredients[1].display_name()
+        );
+        let grouped = recipe.group_ingredients(PARSER.converter());
+        assert_eq!(
+            grouped.len(),
+            2,
+            "group_ingredients keeps definitions apart"
+        );
+        // ...but every list built on `ingredient_list_name` merges them.
+        let names: std::collections::BTreeSet<_> = grouped
+            .iter()
+            .map(|e| crate::format::ingredient_list_name(e.ingredient))
+            .collect();
+        assert_eq!(names, ["onion"].into_iter().collect());
     }
 
     #[test]

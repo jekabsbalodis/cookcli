@@ -1542,7 +1542,11 @@ fn free_hand_items(menu: &Recipe, chosen: &BTreeSet<usize>) -> Vec<FreeHandItem>
         if let Some(q) = &ingredient.quantity {
             quantity.add(q, converter);
         }
-        list.add_ingredient(ingredient.display_name().into_owned(), &quantity, converter);
+        list.add_ingredient(
+            crate::util::format::ingredient_list_name(ingredient).to_owned(),
+            &quantity,
+            converter,
+        );
     }
 
     let mut items = Vec::new();

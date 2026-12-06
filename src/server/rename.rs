@@ -10,10 +10,7 @@
 //! `@../Sauces/Passata{}` whatever the writer's folder is.
 
 use camino::{Utf8Component, Utf8Path};
-use cooklang::{
-    parser::{Event, PullParser},
-    Extensions,
-};
+use cooklang::parser::{Event, PullParser};
 use std::ops::Range;
 
 /// The extensions `cooklang-find` reads a title or step picture from.
@@ -122,16 +119,18 @@ enum Match {
 /// Rewrites the references to `target` in `source`, the text of a recipe or
 /// menu in the folder `writer_dir` (relative to the collection root).
 ///
-/// The text is read the way `cook` reads it — the parser with no extensions —
-/// and a reference is resolved with [`cookcli_core::resolve_reference`] from
-/// the writer's folder, so only what really names the file is changed. Only
-/// the bytes of the name's last segment are replaced; every other byte of the
-/// text stays as it was.
+/// The text is read the way `cook` reads it — with
+/// [`cookcli_core::parser::EXTENSIONS`], so an aliased reference
+/// `@@./Sauce|sauce{}` is seen by its name part and the alias bytes are left
+/// alone — and a reference is resolved with [`cookcli_core::resolve_reference`]
+/// from the writer's folder, so only what really names the file is changed.
+/// Only the bytes of the name's last segment are replaced; every other byte of
+/// the text stays as it was.
 pub fn rewrite_references(source: &str, writer_dir: &Utf8Path, target: &Target) -> Rewrite {
     let mut edits: Vec<(Range<usize>, String)> = Vec::new();
     let mut skipped_lines = Vec::new();
 
-    for event in PullParser::new(source, Extensions::empty()) {
+    for event in PullParser::new(source, cookcli_core::parser::EXTENSIONS) {
         let Event::Ingredient(ingredient) = event else {
             continue;
         };
@@ -404,6 +403,21 @@ mod tests {
         assert_eq!(
             rewritten("@../Pasta/Carbonara{}\n", "Italian/Soups", &nested),
             "@../Pasta/Gricia{}\n"
+        );
+    }
+
+    /// An aliased reference `@./Pasta|sauce{}` (#889) is seen by its name
+    /// part, so the rename rewrites the name and leaves the alias bytes alone.
+    #[test]
+    fn an_aliased_reference_is_rewritten_and_keeps_its_alias() {
+        let root = target("", "Pasta", "Noodles");
+        assert_eq!(
+            rewritten("Cook @./Pasta|sauce{2%servings}.\n", "", &root),
+            "Cook @./Noodles|sauce{2%servings}.\n"
+        );
+        assert_eq!(
+            rewritten("Cook @./Pasta.cook|sauce{}.\n", "", &root),
+            "Cook @./Noodles.cook|sauce{}.\n"
         );
     }
 

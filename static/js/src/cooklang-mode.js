@@ -5,13 +5,18 @@ import { Tag } from "@lezer/highlight";
 // them a class of their own; "measurement" below is only the token name.
 export const quantityTag = Tag.define("cookQuantity");
 
+// The display alias in @name|alias{...} / #name|alias{...} gets its own tag
+// too; "alias" below is only the token name.
+export const aliasTag = Tag.define("cookAlias");
+
 // Cooklang syntax highlighting mode for CodeMirror 6
 // Ported from cooklang-obsidian/src/mode/cook/cook.ts
 export const cooklang = StreamLanguage.define({
   name: "cooklang",
 
   tokenTable: {
-    measurement: quantityTag
+    measurement: quantityTag,
+    alias: aliasTag
   },
 
   startState() {
@@ -25,7 +30,8 @@ export const cooklang = StreamLanguage.define({
       inMetadata: false,
       inNote: false,
       inComment: false,
-      afterAmount: false  // Track if we just closed a {} to look for (prep)
+      afterAmount: false,  // Track if we just closed a {} to look for (prep)
+      afterName: false     // Track if the previous token was a component name followed by |
     };
   },
 
@@ -34,6 +40,10 @@ export const cooklang = StreamLanguage.define({
     const eol = stream.eol();
 
     state.afterSection = false;
+    // afterName only lives until the very next token: a | directly after a
+    // component name opens the alias.
+    const afterName = state.afterName;
+    state.afterName = false;
 
     if (sol) {
       // Reset single-line states at start of new line
@@ -146,16 +156,35 @@ export const cooklang = StreamLanguage.define({
       state.afterAmount = false;
     }
 
+    // The display alias after a component name's |: @name|alias{amount},
+    // #name|alias{amount}. Only reached right after a name token that was
+    // followed by | (afterName).
+    if (afterName && stream.match(/^\|/)) {
+      if (stream.match(/^((?:(?!\[-|--)[^@#~{])+?)(?={)/)) {
+        return "alias";
+      }
+      stream.match(/^(.+?\b)/);
+      return "alias";
+    }
+
     // Ingredients (@ingredient{amount}). A name stops before "[-" or "--":
-    // the parser reads those as a comment first.
-    if (stream.match(/^@((?:(?!\[-|--)[^@#~])+?(?={))/)) {
+    // the parser reads those as a comment first. A name can carry a display
+    // alias, @name|alias{amount}: the part before the | is the name token and
+    // sets afterName so the alias after the | is highlighted separately.
+    if (stream.match(/^@((?:(?!\[-|--)[^@#~|])+?(?={))/)) {
+      return "variableName";
+    } else if (stream.match(/^@((?:(?!\[-|--)[^@#~|])+?)(?=\|)/)) {
+      state.afterName = true;
       return "variableName";
     } else if (stream.match(/^@(.+?\b)/)) {
       return "variableName";
     }
 
-    // Cookware (#cookware{amount})
-    if (stream.match(/^#((?:(?!\[-|--)[^@#~])+?(?={))/)) {
+    // Cookware (#cookware{amount}), alias as for ingredients
+    if (stream.match(/^#((?:(?!\[-|--)[^@#~|])+?(?={))/)) {
+      return "keyword";
+    } else if (stream.match(/^#((?:(?!\[-|--)[^@#~|])+?)(?=\|)/)) {
+      state.afterName = true;
       return "keyword";
     } else if (stream.match(/^#(.+?\b)/)) {
       return "keyword";

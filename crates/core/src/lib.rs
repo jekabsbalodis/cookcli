@@ -36,7 +36,8 @@ pub use find::{
 pub use format::{PaperSize, Style};
 pub use outcome::Outcome;
 pub use parser::{
-    parse_file, parse_options, parse_recipe, parse_recipe_at, render_report, strip_bom, PARSER,
+    parse_file, parse_options, parse_recipe, parse_recipe_at, render_report, strip_bom, EXTENSIONS,
+    PARSER,
 };
 
 /// The `cooklang` crate this library was built against.

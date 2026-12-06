@@ -53,7 +53,37 @@ pub use cooklang;
 /// about the output changes there.
 pub const REFERENCE_SEPARATOR: &str = "/";
 
-use ::cooklang::{convert::Converter, Recipe};
+use ::cooklang::{
+    convert::Converter,
+    model::{Cookware, Ingredient},
+    Recipe,
+};
+
+/// The name an ingredient is listed under in an ingredient list or a shopping
+/// list: the canonical [`Ingredient::name`], never the display alias, so
+/// `@onion|onions{3}` lists as `onion` and merges with every other `onion`
+/// (<https://github.com/cooklang/cookcli/issues/889>). Steps, by contrast,
+/// show [`Ingredient::display_name`], the alias when there is one.
+///
+/// A recipe reference (`@@./sauce.cook{}`) is listed under the referenced
+/// file's stem, the way [`Ingredient::display_name`] renders it; callers that
+/// have the path show it separately.
+pub fn ingredient_list_name(ingredient: &Ingredient) -> &str {
+    if ingredient.reference.is_some() {
+        std::path::Path::new(&ingredient.name)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or(&ingredient.name)
+    } else {
+        &ingredient.name
+    }
+}
+
+/// The [`Cookware`] counterpart of [`ingredient_list_name`]. Cookware cannot
+/// reference a recipe, so this is always the plain name.
+pub fn cookware_list_name(cookware: &Cookware) -> &str {
+    &cookware.name
+}
 
 /// Whether formatters emit ANSI escape codes.
 ///
@@ -167,15 +197,19 @@ pub struct ReadmeDoctests;
 /// The formatters take an already-parsed recipe, so the parser is not part of
 /// this crate's public surface — but its own tests still need to build a
 /// `Recipe` from source. This reproduces `cookcli_core::parser`'s
-/// configuration exactly (no extensions, default converter) and its call
-/// shape, so the tests read the same on both sides of the split.
+/// configuration exactly (the same extensions, default converter) and its
+/// call shape, so the tests read the same on both sides of the split.
 #[cfg(test)]
 pub(crate) mod test_support {
     use cooklang::{Converter, CooklangParser, Extensions, Recipe};
     use std::sync::LazyLock;
 
+    /// Mirrors `cookcli_core::parser::EXTENSIONS`; kept in sync by hand because
+    /// this crate cannot depend on core (core depends on this crate).
+    pub(crate) const EXTENSIONS: Extensions = Extensions::COMPONENT_ALIAS;
+
     pub(crate) static PARSER: LazyLock<CooklangParser> =
-        LazyLock::new(|| CooklangParser::new(Extensions::empty(), Converter::default()));
+        LazyLock::new(|| CooklangParser::new(EXTENSIONS, Converter::default()));
 
     /// Stands in for `cookcli_core::Outcome`, of which the formatter tests use
     /// `.value` and `.diagnostics`.
@@ -290,6 +324,35 @@ mod tests {
         assert_eq!(Style::default(), Style::Plain);
         assert!(Style::Ansi.is_ansi());
         assert!(!Style::Plain.is_ansi());
+    }
+
+    /// `@name|alias{}` (#889): lists and the shopping list key on the
+    /// canonical name, steps show the alias. A recipe reference lists under
+    /// the referenced file's stem, like `display_name()` renders it.
+    #[test]
+    fn list_names_prefer_the_canonical_name_over_the_alias() {
+        let parsed = test_support::parse_recipe(
+            "Peel @onion|onions{3} in a #pan|big pan{}. Add @@./sauce.cook|sauce{100%ml}.\n",
+            "r",
+            1.0,
+        )
+        .expect("parses")
+        .value;
+
+        let onion = &parsed.ingredients[0];
+        assert_eq!(onion.display_name(), "onions", "steps show the alias");
+        assert_eq!(ingredient_list_name(onion), "onion");
+
+        assert_eq!(parsed.cookware[0].display_name(), "big pan");
+        assert_eq!(cookware_list_name(&parsed.cookware[0]), "pan");
+
+        let sauce = &parsed.ingredients[1];
+        assert!(sauce.reference.is_some());
+        assert_eq!(
+            ingredient_list_name(sauce),
+            "sauce",
+            "file stem, as display_name does"
+        );
     }
 
     /// The `*_to_string` wrappers must return exactly what the `Write`-based

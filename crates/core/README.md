@@ -121,9 +121,13 @@ buffer to resolve it against. So:
 ### Two notes on `parse`
 
 - **The parser configuration differs.** `PARSER` here is
-  `Extensions::empty()`, matching CookCLI. The addon's `parse` uses
-  `Extensions::all()`. Adopting this crate therefore changes what the editor
-  accepts; that is a decision to make deliberately, not an oversight.
+  `Extensions::COMPONENT_ALIAS` ([`parser::EXTENSIONS`]), matching CookCLI:
+  `@name|alias{}` display aliases are accepted (#889), every other extension
+  is off. The addon's `parse` uses `Extensions::all()`. Adopting this crate
+  therefore changes what the editor accepts; that is a decision to make
+  deliberately, not an oversight.
+
+[`parser::EXTENSIONS`]: https://docs.rs/cookcli-core/latest/cookcli_core/parser/constant.EXTENSIONS.html
 - **There is no "parse without scaling".** `parse_recipe(text, name, 1.0)`
   still calls `Recipe::scale`, which re-fits units — `1500 ml` comes back as
   `1.5 l`. The unscaled path exists internally but is not public.

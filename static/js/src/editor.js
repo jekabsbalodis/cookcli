@@ -6,7 +6,7 @@ import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { linter } from "@codemirror/lint";
 import { autocompletion, snippet } from "@codemirror/autocomplete";
 import { tags as t } from "@lezer/highlight";
-import { cooklang, quantityTag } from "./cooklang-mode.js";
+import { cooklang, quantityTag, aliasTag } from "./cooklang-mode.js";
 import {
     initToolbar,
     recipeActions,
@@ -116,7 +116,8 @@ const cooklangHighlightStyle = HighlightStyle.define([
   { tag: t.unit, class: "cm-cook-unit" },
   { tag: t.heading, class: "cm-cook-section" },
   { tag: t.string, class: "cm-cook-prep" },
-  { tag: quantityTag, class: "cm-cook-quantity" }
+  { tag: quantityTag, class: "cm-cook-quantity" },
+  { tag: aliasTag, class: "cm-cook-alias" }
 ]);
 
 // Editor base theme for layout

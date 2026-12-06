@@ -56,3 +56,4 @@ cook recipe "2 Day Plan.menu"
 - Scaling can use inline `:N` syntax or `--scale N` flag; inline takes precedence
 - Menu files (`.menu`) are supported and scaling applies to all referenced recipes
 - Output format is inferred from `-o` file extension when `-f` is not specified
+- Ingredients and cookware can carry a display alias: `@onion|onions{3}` lists, merges and matches aisle/pantry as `onion`, while the step text shows `onions` (#889). Also works for cookware (`#pot|big pot{}`) and recipe references (`@@./sauce|sauce{}`)

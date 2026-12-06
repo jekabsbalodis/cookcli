@@ -53,7 +53,7 @@ fn collect(tree: &cooklang_find::RecipeTree, prefix: String, out: &mut Vec<Searc
                 Ok(parsed) => parsed
                     .group_ingredients(crate::util::PARSER.converter())
                     .into_iter()
-                    .map(|e| e.ingredient.display_name().to_string())
+                    .map(|e| crate::util::format::ingredient_list_name(e.ingredient).to_string())
                     .collect(),
                 Err(e) => {
                     tracing::warn!("Skipping ingredients for search index entry {url_path}: {e:#}");

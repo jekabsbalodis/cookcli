@@ -277,7 +277,7 @@ fn create_ingredients_list(recipe: &Recipe, converter: &Converter) -> Vec<String
             ingredient_text.push(' ');
         }
 
-        ingredient_text.push_str(&ingredient.display_name());
+        ingredient_text.push_str(crate::ingredient_list_name(ingredient));
 
         if ingredient.modifiers().is_optional() {
             ingredient_text.push_str(" (optional)");
@@ -306,7 +306,7 @@ fn create_tools_list(recipe: &Recipe, converter: &Converter) -> Vec<String> {
             tool_text.push(' ');
         }
 
-        tool_text.push_str(cw.display_name());
+        tool_text.push_str(crate::cookware_list_name(cw));
 
         if cw.modifiers().is_optional() {
             tool_text.push_str(" (optional)");
@@ -338,7 +338,7 @@ fn build_step(recipe: &Recipe, step: &cooklang::model::Step, step_number: usize)
             }
             &Item::Cookware { index } => {
                 let cw = &recipe.cookware[index];
-                step_text.push_str(&cw.name);
+                step_text.push_str(cw.display_name());
             }
             &Item::Timer { index } => {
                 let t = &recipe.timers[index];

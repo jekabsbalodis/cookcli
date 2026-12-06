@@ -23,7 +23,8 @@ fn parse(parser: &CooklangParser) -> Recipe {
 
 #[test]
 fn renders_markdown_without_cookcli_core() {
-    let parser = CooklangParser::new(Extensions::empty(), Converter::default());
+    // `Extensions::COMPONENT_ALIAS`, mirroring `cookcli_core::parser::EXTENSIONS`.
+    let parser = CooklangParser::new(Extensions::COMPONENT_ALIAS, Converter::default());
     let recipe = parse(&parser);
 
     let md = markdown_to_string(&recipe, "Tea", 1.0, parser.converter()).expect("formats");
@@ -34,7 +35,8 @@ fn renders_markdown_without_cookcli_core() {
 
 #[test]
 fn renders_every_format_the_crate_advertises() {
-    let parser = CooklangParser::new(Extensions::empty(), Converter::default());
+    // `Extensions::COMPONENT_ALIAS`, mirroring `cookcli_core::parser::EXTENSIONS`.
+    let parser = CooklangParser::new(Extensions::COMPONENT_ALIAS, Converter::default());
     let recipe = parse(&parser);
     let conv = parser.converter();
 

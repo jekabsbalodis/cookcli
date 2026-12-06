@@ -34,6 +34,105 @@ fn test_recipe_json_output() {
 }
 
 #[test]
+fn test_recipe_with_alias_json_and_human_output() {
+    let temp_dir = common::setup_test_recipes().unwrap();
+    fs::write(
+        temp_dir.path().join("alias.cook"),
+        "Nomizo @sīpols|sīpolus{3}.\nPievieno @sīpols|sasmalcinātus sīpolus{2}.\n",
+    )
+    .unwrap();
+
+    // JSON carries name and alias as separate fields.
+    let output = Command::cargo_bin("cook")
+        .unwrap()
+        .current_dir(temp_dir.path())
+        .arg("recipe")
+        .arg("alias.cook")
+        .arg("-f")
+        .arg("json")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let json: JsonValue = serde_json::from_str(&stdout).expect("Invalid JSON output");
+    let ingredients = json["ingredients"].as_array().expect("ingredients array");
+    assert_eq!(ingredients[0]["name"], "sīpols");
+    assert_eq!(ingredients[0]["alias"], "sīpolus");
+    assert_eq!(ingredients[1]["name"], "sīpols");
+    assert_eq!(ingredients[1]["alias"], "sasmalcinātus sīpolus");
+
+    // Human output: the ingredient list shows the canonical name with the
+    // merged amount; the steps show the aliases.
+    let output = Command::cargo_bin("cook")
+        .unwrap()
+        .current_dir(temp_dir.path())
+        .arg("recipe")
+        .arg("alias.cook")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let list = stdout.split("Steps:").next().unwrap_or(&stdout);
+    assert!(
+        list.contains("sīpols"),
+        "the list names the ingredient: {stdout}"
+    );
+    assert!(
+        !list.contains("sīpolus"),
+        "the list must not show an alias: {stdout}"
+    );
+    assert!(list.contains('5'), "amounts merge under the name: {stdout}");
+    assert!(
+        stdout.contains("sīpolus"),
+        "the step shows the alias: {stdout}"
+    );
+    assert!(
+        stdout.contains("sasmalcinātus sīpolus"),
+        "each step keeps its own alias: {stdout}"
+    );
+
+    // Markdown likewise: list under the name, step with the alias.
+    let output = Command::cargo_bin("cook")
+        .unwrap()
+        .current_dir(temp_dir.path())
+        .arg("recipe")
+        .arg("alias.cook")
+        .arg("-f")
+        .arg("markdown")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let md = String::from_utf8(output.stdout).unwrap();
+    let list = md.split("## Steps").next().unwrap_or(&md);
+    assert!(
+        list.contains("sīpols"),
+        "the list uses the canonical name: {md}"
+    );
+    assert!(
+        !list.contains("sīpolus"),
+        "the list must not show an alias: {md}"
+    );
+    assert!(
+        md.contains("1. Nomizo sīpolus"),
+        "the step shows the alias: {md}"
+    );
+    assert!(md.contains("sasmalcinātus sīpolus"), "{md}");
+
+    // Cooklang source round-trips the alias.
+    Command::cargo_bin("cook")
+        .unwrap()
+        .current_dir(temp_dir.path())
+        .arg("recipe")
+        .arg("alias.cook")
+        .arg("-f")
+        .arg("cooklang")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("@sīpols|sīpolus{3}"))
+        .stdout(predicate::str::contains("@sīpols|sasmalcinātus sīpolus{2}"));
+}
+
+#[test]
 fn test_recipe_yaml_output() {
     let temp_dir = common::setup_test_recipes().unwrap();
 

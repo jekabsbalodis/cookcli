@@ -16,6 +16,7 @@ const LINES = [
   'Season \\[- not a comment',
   'Add @salt -- or {3}',
   'Add @pepper [- or {more} -] to taste',
+  'Peel @sīpols|sīpolus{3} in a #katls|lielais katls{}.',
 ];
 
 async function openEditor(page: Page, warnings: string[]) {
@@ -76,5 +77,19 @@ test.describe('Recipe editor highlighting', () => {
     await expect(line(5).locator('.cm-cook-ingredient')).toHaveText('@pepper');
     await expect(line(5).locator('.cm-cook-comment')).toHaveText('[- or {more} -]');
     await expect(line(5).locator('.cm-cook-quantity')).toHaveCount(0);
+  });
+
+  test('splits a display alias off at the |, for ingredients and cookware', async ({ page }) => {
+    const warnings: string[] = [];
+    const line = await openEditor(page, warnings);
+
+    await expect(line(6).locator('.cm-cook-ingredient')).toHaveText('@sīpols');
+    await expect(line(6).locator('.cm-cook-cookware')).toHaveText('#katls');
+    const aliases = line(6).locator('.cm-cook-alias');
+    await expect(aliases).toHaveCount(2);
+    await expect(aliases.nth(0)).toHaveText('|sīpolus');
+    await expect(aliases.nth(1)).toHaveText('|lielais katls');
+    await expect(line(6).locator('.cm-cook-quantity')).toHaveText('3');
+    expect(warnings.filter(w => w.includes('Unknown highlighting tag'))).toEqual([]);
   });
 });

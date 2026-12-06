@@ -359,13 +359,13 @@ fn ingredients(
             write!(
                 w,
                 "[{}]({}{}{})",
-                escape_md(ingredient.display_name().as_ref()),
+                escape_md(crate::ingredient_list_name(ingredient)),
                 path,
                 sep,
                 escape_md_url(&ingredient.name)
             )?;
         } else {
-            write!(w, "{}", escape_md(ingredient.display_name().as_ref()))?;
+            write!(w, "{}", escape_md(crate::ingredient_list_name(ingredient)))?;
         }
 
         if ingredient.modifiers().is_optional() {
@@ -404,7 +404,7 @@ fn cookware(
                 write!(w, "{quantity} ")?;
             }
         }
-        write!(w, "{}", escape_md(cw.display_name()))?;
+        write!(w, "{}", escape_md(crate::cookware_list_name(cw)))?;
 
         if cw.modifiers().is_optional() {
             write!(w, " {}", opts.optional_marker)?;
@@ -492,7 +492,7 @@ fn w_step(w: &mut impl io::Write, step: &Step, recipe: &Recipe, opts: &Options) 
             }
             &Item::Cookware { index } => {
                 let cw = &recipe.cookware[index];
-                step_str.push_str(&escape_md_at(&cw.name, line_start));
+                step_str.push_str(&escape_md_at(cw.display_name(), line_start));
             }
             &Item::Timer { index } => {
                 let t = &recipe.timers[index];
@@ -761,6 +761,24 @@ wrapping shows up as an extra line."
         let out = render("Add @flour{2%cups} and beat **hard** <i>gently</i>.\n");
         assert!(out.contains(r"\*\*hard\*\*"), "{out}");
         assert!(out.contains(r"\<i\>gently\</i\>"), "{out}");
+    }
+
+    /// `@name|alias{}` (#889): the ingredient list uses the canonical name,
+    /// the step text uses the alias.
+    #[test]
+    fn an_aliased_ingredient_lists_under_its_name_and_steps_show_the_alias() {
+        let md = render("Nomizo @sīpols|sīpolus{3}.\n");
+        let list = md.split("## Steps").next().unwrap_or(&md);
+        assert!(
+            list.contains("- *3* sīpols"),
+            "the ingredient list uses the canonical name: {md}"
+        );
+        assert!(
+            !list.contains("sīpolus"),
+            "the list must not show the alias: {md}"
+        );
+        let step = md.lines().find(|l| l.starts_with("1. ")).expect("step");
+        assert!(step.contains("sīpolus"), "the step shows the alias: {step}");
     }
 
     #[test]

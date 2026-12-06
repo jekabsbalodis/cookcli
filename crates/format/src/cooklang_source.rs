@@ -582,8 +582,8 @@ Dust with @icing sugar{1%tbsp}(sifted) using a #fine sieve.
         }
     }
 
-    /// Fractions are core quantity grammar — `1/2` and `1 1/2` reparse under
-    /// `Extensions::empty()` — so they must keep formatting, including in
+    /// Fractions are core quantity grammar — `1/2` and `1 1/2` reparse even
+    /// under the canonical parser — so they must keep formatting, including in
     /// timers and cookware and behind a scaling lock (#722, #737).
     #[test]
     fn fraction_quantities_still_format() {
@@ -828,6 +828,25 @@ Dust with @icing sugar{1%tbsp}(sifted) using a #fine sieve.
             },
         );
         assert_eq!(s, "2 1/2", "an exact fraction keeps its display form");
+    }
+
+    /// An alias must round-trip: `@name|alias{qty}` written back without the
+    /// `|` would reparse as a plain name and lose the alias (#889).
+    #[test]
+    fn an_alias_round_trips() {
+        let source = "Nomizo @sīpols|sīpolus{3} un apcep #katls|lielais katls{}.\n";
+        let recipe = parse_recipe(source, "r", 1.0).unwrap().value;
+        let rendered = format_to_string(&recipe);
+        assert!(rendered.contains("@sīpols|sīpolus{3}"), "{rendered}");
+        assert!(rendered.contains("#katls|lielais katls"), "{rendered}");
+
+        let reparsed = parse_recipe(&rendered, "r", 1.0)
+            .unwrap_or_else(|e| panic!("reparse failed:\n{rendered}\n{e}"))
+            .value;
+        assert_eq!(reparsed.ingredients[0].name, "sīpols");
+        assert_eq!(reparsed.ingredients[0].alias.as_deref(), Some("sīpolus"));
+        assert_eq!(reparsed.cookware[0].name, "katls");
+        assert_eq!(reparsed.cookware[0].alias.as_deref(), Some("lielais katls"));
     }
 
     /// Hyphenated component names must reach the next line whole: the

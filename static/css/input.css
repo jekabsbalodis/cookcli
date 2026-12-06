@@ -316,6 +316,13 @@ body {
     color: var(--info);
 }
 
+/* The display alias in @name|alias{...}: same family as the ingredient, but
+   muted, since it is the reading aid and the name is what the lists use. */
+.cm-editor .cm-cook-alias {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
 /* Lint (error/warning) hover bubble + autocomplete popup. Same reasoning as the
    block above: unlayered + doubled class to beat CodeMirror's runtime styles.
    Without this the popup keeps CodeMirror's hardcoded light background while the

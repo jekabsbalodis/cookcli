@@ -24,13 +24,17 @@ is `Serialize`, so `serde_json` or `serde_yaml` handle those directly.
 use cooklang_format::cooklang::{Converter, CooklangParser, Extensions};
 use cooklang_format::markdown_to_string;
 
-let parser = CooklangParser::new(Extensions::empty(), Converter::default());
+let parser = CooklangParser::new(Extensions::COMPONENT_ALIAS, Converter::default());
 let source = "---\ntitle: Tea\n---\n\nBoil @water{2%cups} in a #pot.\n";
 let (recipe, _) = parser.parse(source).into_result().unwrap();
 
 let markdown = markdown_to_string(&recipe, "Tea", 1.0, parser.converter()).unwrap();
 assert!(markdown.contains("water"));
 ```
+
+That parser configuration mirrors CookCLI (`cookcli_core::parser::EXTENSIONS`):
+the `COMPONENT_ALIAS` extension, so `@name|alias{}` display aliases parse.
+Pass `Extensions::empty()` for the strict canonical grammar instead.
 
 The `print_*` functions are the primitives: each writes into a
 `std::io::Write`, so a caller already holding a file or socket does not pay for

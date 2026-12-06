@@ -402,8 +402,8 @@ fn test_shopping_list_lists_an_aliased_ingredient_under_its_name() {
 
     // `/x` is Cooklang's *alias* separator, not a modifier. This test used to
     // read `@pepper{}/hidden` as a hidden-ingredient marker and assert that
-    // `pepper` was left out; there is no such thing. CookCLI parses with
-    // `Extensions::empty()`, so the modifier syntax that would hide an
+    // `pepper` was left out; there is no such thing. CookCLI parses with only
+    // `Extensions::COMPONENT_ALIAS`, so the modifier syntax that would hide an
     // ingredient is not available at all, and every ingredient named is listed.
     fs::write(
         temp_dir.path().join("modifiers.cook"),
@@ -437,6 +437,43 @@ Add @pepper{}/black pepper.
     assert!(
         !stdout.contains("plain flour"),
         "the alias is not what a shopping list shows: {stdout}"
+    );
+}
+
+#[test]
+fn test_shopping_list_uses_the_canonical_name_for_aliased_ingredients() {
+    let temp_dir = common::setup_test_recipes().unwrap();
+
+    // `@sīpols|sīpolus{3}` (#889): the list shows the base form `sīpols`, and
+    // both spellings of the ingredient merge under it.
+    fs::write(
+        temp_dir.path().join("alias.cook"),
+        "Nomizo @sīpols|sīpolus{3}.\nPievieno @sīpols|sasmalcinātus sīpolus{2}.\n",
+    )
+    .unwrap();
+
+    let output = Command::cargo_bin("cook")
+        .unwrap()
+        .current_dir(temp_dir.path())
+        .arg("shopping-list")
+        .arg("--plain")
+        .arg("--ignore-pantry")
+        .arg("alias.cook")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+
+    let stdout = String::from_utf8(output).unwrap();
+    assert!(stdout.contains("sīpols"), "{stdout}");
+    assert!(
+        stdout.contains('5'),
+        "amounts merge under the canonical name: {stdout}"
+    );
+    assert!(
+        !stdout.contains("sīpolus"),
+        "the shopping list must not show the alias: {stdout}"
     );
 }
 

@@ -18,6 +18,7 @@ pub mod shopping_list;
 // unaliased name is re-exported too, so a reader who found it under that name
 // in `cooklang-format`'s documentation can reach it here by the same spelling.
 pub use cooklang_format::{
-    cooklang_source, cooklang_source as cooklang, human, human_to_string, latex, markdown,
-    markdown_to_string, number, quantity, schema, typst, PaperSize, Style,
+    cooklang_source, cooklang_source as cooklang, cookware_list_name, human, human_to_string,
+    ingredient_list_name, latex, markdown, markdown_to_string, number, quantity, schema, typst,
+    PaperSize, Style,
 };

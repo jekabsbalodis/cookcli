@@ -629,11 +629,13 @@ pub fn build_recipe_template(input: RecipeBuildInput<'_>) -> Result<RecipeBuildO
 
     for entry in recipe.group_ingredients(crate::util::PARSER.converter()) {
         let ingredient = entry.ingredient;
-        let display_name = ingredient.display_name().to_string();
+        // The list shows the canonical name, not a display alias:
+        // `@onion|onions{3}` is listed as `onion` (#889).
+        let list_name = crate::util::format::ingredient_list_name(ingredient).to_string();
         let optional = ingredient.modifiers().is_optional();
 
         grouped_ingredients
-            .entry((display_name, optional))
+            .entry((list_name, optional))
             .and_modify(|(merged_qty, igrs)| {
                 merged_qty.merge(&entry.quantity, crate::util::PARSER.converter());
                 igrs.push(ingredient);
@@ -645,7 +647,7 @@ pub fn build_recipe_template(input: RecipeBuildInput<'_>) -> Result<RecipeBuildO
     let mut sorted_ingredients: Vec<_> = grouped_ingredients.into_iter().collect();
     sorted_ingredients.sort_by(|a, b| a.0.cmp(&b.0));
 
-    for ((display_name, optional), (quantity, ingredient_list)) in sorted_ingredients {
+    for ((list_name, optional), (quantity, ingredient_list)) in sorted_ingredients {
         // Use the first ingredient's data for reference path and notes
         let first_ingredient = ingredient_list[0];
         let reference_path = first_ingredient
@@ -700,7 +702,7 @@ pub fn build_recipe_template(input: RecipeBuildInput<'_>) -> Result<RecipeBuildO
         };
 
         ingredients.push(IngredientData {
-            name: display_name,
+            name: list_name,
             quantity: formatted_quantity,
             unit: formatted_unit,
             note: combined_note,
@@ -712,7 +714,7 @@ pub fn build_recipe_template(input: RecipeBuildInput<'_>) -> Result<RecipeBuildO
 
     for item in &recipe.group_cookware(crate::util::PARSER.converter()) {
         cookware.push(CookwareData {
-            name: item.cookware.name.to_string(),
+            name: crate::util::format::cookware_list_name(item.cookware).to_string(),
             note: item.cookware.note.clone(),
             optional: item.cookware.modifiers().is_optional(),
         });
@@ -762,14 +764,16 @@ pub fn build_recipe_template(input: RecipeBuildInput<'_>) -> Result<RecipeBuildO
                                         .map(|path| link_query(path, ing.quantity.as_ref()))
                                         .unwrap_or_default();
                                     step_items.push(StepItem::Ingredient {
-                                        name: ing.name.to_string(),
+                                        name: ing.display_name().to_string(),
                                         reference_path,
                                         reference_query,
                                     });
 
                                     // Also add to step ingredients list
                                     step_ingredients.push(StepIngredient {
-                                        name: ing.name.to_string(),
+                                        // name: ing.display_name().to_string(),
+                                        name: crate::util::format::ingredient_list_name(ing)
+                                            .to_string(),
                                         quantity: ing.quantity.as_ref().and_then(|q| {
                                             crate::util::format::number::format_quantity_value(q)
                                         }),
@@ -784,7 +788,7 @@ pub fn build_recipe_template(input: RecipeBuildInput<'_>) -> Result<RecipeBuildO
                             Item::Cookware { index } => {
                                 if let Some(cw) = recipe.cookware.get(*index) {
                                     step_items.push(StepItem::Cookware {
-                                        name: cw.name.to_string(),
+                                        name: cw.display_name().to_string(),
                                         note: cw.note.clone(),
                                     });
                                 }
@@ -879,7 +883,10 @@ pub fn build_recipe_template(input: RecipeBuildInput<'_>) -> Result<RecipeBuildO
 
             for idx in section_ingredient_indices {
                 if let Some(ingredient) = recipe.ingredients.get(idx) {
-                    let display_name = ingredient.display_name().to_string();
+                    // The section's ingredient list shows the canonical name,
+                    // not a display alias (#889).
+                    let list_name =
+                        crate::util::format::ingredient_list_name(ingredient).to_string();
                     let optional = ingredient.modifiers().is_optional();
                     let qty = if let Some(q) = &ingredient.quantity {
                         let mut grouped_qty = cooklang::quantity::GroupedQuantity::empty();
@@ -890,7 +897,7 @@ pub fn build_recipe_template(input: RecipeBuildInput<'_>) -> Result<RecipeBuildO
                     };
 
                     section_grouped_ingredients
-                        .entry((display_name, optional))
+                        .entry((list_name, optional))
                         .and_modify(|(merged_qty, igrs)| {
                             if let Some(q) = &ingredient.quantity {
                                 merged_qty.add(q, crate::util::PARSER.converter());
@@ -907,9 +914,7 @@ pub fn build_recipe_template(input: RecipeBuildInput<'_>) -> Result<RecipeBuildO
             sorted_section_ingredients.sort_by(|a, b| a.0.cmp(&b.0));
 
             let mut section_ingredients = Vec::new();
-            for ((display_name, optional), (quantity, ingredient_list)) in
-                sorted_section_ingredients
-            {
+            for ((list_name, optional), (quantity, ingredient_list)) in sorted_section_ingredients {
                 let first_ingredient = ingredient_list[0];
                 let reference_path = first_ingredient
                     .reference
@@ -965,7 +970,7 @@ pub fn build_recipe_template(input: RecipeBuildInput<'_>) -> Result<RecipeBuildO
                 };
 
                 section_ingredients.push(IngredientData {
-                    name: display_name,
+                    name: list_name,
                     quantity: formatted_quantity,
                     unit: formatted_unit,
                     note: combined_note,

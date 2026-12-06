@@ -333,7 +333,7 @@ pub(crate) fn listed_ingredients(recipe: &Recipe) -> BTreeSet<String> {
         .iter()
         .filter(|ingredient| ingredient.reference.is_none())
         .filter(|ingredient| ingredient.modifiers().should_be_listed())
-        .map(|ingredient| ingredient.display_name().to_string())
+        .map(|ingredient| crate::format::ingredient_list_name(ingredient).to_string())
         .collect()
 }
 
@@ -349,7 +349,7 @@ pub(crate) fn required_ingredients(recipe: &Recipe) -> BTreeSet<String> {
         .filter(|ingredient| ingredient.reference.is_none())
         .filter(|ingredient| ingredient.modifiers().should_be_listed())
         .filter(|ingredient| !ingredient.modifiers().is_optional())
-        .map(|ingredient| ingredient.display_name().to_string())
+        .map(|ingredient| crate::format::ingredient_list_name(ingredient).to_string())
         .collect()
 }
 

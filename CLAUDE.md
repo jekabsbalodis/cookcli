@@ -236,10 +236,16 @@ Configuration search order:
 - Output formats: human, json, yaml, markdown, cooklang
 
 ### Parser and Config File Limits
-- Every parser is built with `Extensions::empty()` (`crates/core/src/parser.rs`,
-  `crates/format/src/lib.rs`): no `@&` references, no range values (`2-3`
-  stays text), no Unicode fractions. Don't turn extensions on in CookCLI; they
-  need a spec change first (#219, #502).
+- Every parser is built with `Extensions::COMPONENT_ALIAS` and nothing else
+  (`crates/core/src/parser.rs` `EXTENSIONS`; the copies in
+  `crates/format/src/lib.rs` and `crates/format/tests/standalone.rs` mirror it,
+  and `src/server/rename.rs` reads with the same flags): `@name|alias{}` gives
+  a component a display alias — the name lists, merges and matches aisle/pantry
+  on, the alias is what steps show (#889). No `@&` references, no modes, no
+  inline quantities; those still need a spec change first (#219, #502).
+  Lists and the shopping list must key on the canonical name, not
+  `display_name()` — `cooklang_format::ingredient_list_name` /
+  `cookware_list_name` do that; steps show `display_name()`.
 - `--` and `[-` open a comment anywhere on a line, `>` notes included, and `\`
   escapes one character. The editor's highlighting
   (`static/js/src/cooklang-mode.js`) has to follow the same rules.

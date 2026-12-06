@@ -337,7 +337,9 @@ fn ingredients(w: &mut impl io::Write, recipe: &Recipe, converter: &Converter) -
     }
     writeln!(w, "Ingredients:")?;
 
-    // Group ingredients by display name and merge quantities
+    // Group ingredients by the name they are listed under (the canonical
+    // name, not a display alias — `@onion|onions{3}` groups with `onion`) and
+    // merge quantities
     let mut grouped: HashMap<String, (cooklang::quantity::GroupedQuantity, Vec<&Ingredient>)> =
         HashMap::new();
 
@@ -348,9 +350,9 @@ fn ingredients(w: &mut impl io::Write, recipe: &Recipe, converter: &Converter) -
             ..
         } = entry;
 
-        let display_name = igr.display_name().to_string();
+        let list_name = crate::ingredient_list_name(igr).to_string();
         grouped
-            .entry(display_name)
+            .entry(list_name)
             .and_modify(|(merged_qty, igrs)| {
                 merged_qty.merge(&quantity, converter);
                 igrs.push(igr);
@@ -363,11 +365,11 @@ fn ingredients(w: &mut impl io::Write, recipe: &Recipe, converter: &Converter) -
     sorted_ingredients.sort_by(|a, b| a.0.cmp(&b.0));
 
     let mut table = Table::new("  {:<} {:<}    {:<} {:<} {:<}");
-    for (display_name, (quantity, ingredients)) in sorted_ingredients {
+    for (list_name, (quantity, ingredients)) in sorted_ingredients {
         let outcome_style = yansi::Style::new();
         let outcome_char = "";
 
-        let mut row = Row::new().with_cell(display_name);
+        let mut row = Row::new().with_cell(list_name);
 
         // Show reference if any ingredient has one
         let has_reference = ingredients.iter().any(|igr| igr.reference.is_some());
@@ -434,13 +436,13 @@ fn cookware(w: &mut impl io::Write, recipe: &Recipe, converter: &Converter) -> R
         .iter()
         .filter(|cw| cw.modifiers().should_be_listed())
     {
-        let mut row = Row::new().with_cell(item.display_name()).with_cell(
-            if item.modifiers().is_optional() {
+        let mut row = Row::new()
+            .with_cell(crate::cookware_list_name(item))
+            .with_cell(if item.modifiers().is_optional() {
                 "(optional)"
             } else {
                 ""
-            },
-        );
+            });
 
         let amount = item.group_quantities(&recipe.cookware, converter);
         if amount.is_empty() {
@@ -571,7 +573,12 @@ fn step_text(recipe: &Recipe, _section: &Section, step: &Step) -> (String, Strin
             }
             &Item::Cookware { index } => {
                 let cookware = &recipe.cookware[index];
-                write!(&mut step_text, "{}", cookware.name.paint(styles().cookware)).unwrap();
+                write!(
+                    &mut step_text,
+                    "{}",
+                    cookware.display_name().paint(styles().cookware)
+                )
+                .unwrap();
             }
             &Item::Timer { index } => {
                 let timer = &recipe.timers[index];
@@ -618,7 +625,8 @@ fn step_text(recipe: &Recipe, _section: &Section, step: &Step) -> (String, Strin
     }
     let mut igrs_text = String::from("[");
     for (i, (igr, pos)) in step_igrs_line.iter().enumerate() {
-        write!(&mut igrs_text, "{}", igr.display_name()).unwrap();
+        // write!(&mut igrs_text, "{}", igr.display_name()).unwrap();
+        write!(&mut igrs_text, "{}", crate::ingredient_list_name(igr)).unwrap();
         if let Some(pos) = pos {
             write_subscript(&mut igrs_text, &pos.to_string());
         }
@@ -805,6 +813,46 @@ mod tests {
         assert_eq!(
             strip_in_chunks(&["\u{1b}[3mSauté 180°C — ½\u{1b}[0m".as_bytes()]),
             "Sauté 180°C — ½".as_bytes()
+        );
+    }
+
+    /// `@name|alias{}` (#889): the ingredient list shows the canonical name
+    /// and merges both amounts under it, while the steps show the aliases.
+    #[test]
+    fn an_aliased_ingredient_lists_under_its_name_and_steps_show_the_alias() {
+        let recipe = crate::test_support::parse_recipe(
+            "Nomizo @sīpols|sīpolus{3}. Pievieno @sīpols|sasmalcinātus sīpolus{1}.\n",
+            "Alias",
+            1.0,
+        )
+        .expect("parses")
+        .value;
+        let out = crate::human_to_string(
+            &recipe,
+            "Alias",
+            1.0,
+            crate::test_support::PARSER.converter(),
+            Style::Plain,
+        )
+        .expect("formats");
+
+        let list = out.split("Steps:").next().unwrap_or(&out);
+        assert!(
+            list.contains("sīpols"),
+            "the list names the ingredient: {out}"
+        );
+        assert!(
+            !list.contains("sīpolus"),
+            "the list must not show an alias: {out}"
+        );
+        assert!(
+            list.contains('4'),
+            "both amounts merge under the name: {out}"
+        );
+        assert!(out.contains("sīpolus"), "the step shows the alias: {out}");
+        assert!(
+            out.contains("sasmalcinātus sīpolus"),
+            "each step keeps its own alias: {out}"
         );
     }
 }

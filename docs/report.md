@@ -58,6 +58,10 @@ Aisle and pantry helpers are available when configs are provided:
 {% endfor %}
 ```
 
+> **Note:** `cooklang-reports` parses the recipe itself with the canonical
+> parser, which does not know the `@name|alias{}` display alias (#889). In a
+> template such an ingredient appears under its raw `name|alias` spelling.
+
 ## Examples
 
 ```bash

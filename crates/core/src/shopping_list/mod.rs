@@ -896,13 +896,15 @@ pub fn optional_selections(
     let mut accepted = IngredientList::new();
     for entry in parsed.group_ingredients(converter) {
         let ingredient = entry.ingredient;
-        let name = ingredient.display_name();
+        // The canonical name, not the display alias: the list (and the
+        // aisle/pantry matching on it) works on `onion`, not `onions` (#889).
+        let name = crate::format::ingredient_list_name(ingredient);
         if ingredient.modifiers().is_optional()
             && ingredient.reference.is_none()
             && ingredient.modifiers().should_be_listed()
             && wanted.contains(&name.trim().to_lowercase())
         {
-            accepted.add_ingredient(name.into_owned(), &entry.quantity, converter);
+            accepted.add_ingredient(name.to_owned(), &entry.quantity, converter);
         }
     }
 
@@ -1101,7 +1103,11 @@ fn add_ingredients(
         } else {
             &mut list.required
         };
-        target.add_ingredient(ingredient.display_name().into_owned(), &quantity, converter);
+        target.add_ingredient(
+            crate::format::ingredient_list_name(ingredient).to_owned(),
+            &quantity,
+            converter,
+        );
     }
     references
 }
@@ -1455,7 +1461,7 @@ impl Expansion<'_> {
                 &mut self.list.required
             };
             target.add_ingredient(
-                ingredient.display_name().into_owned(),
+                crate::format::ingredient_list_name(ingredient).to_owned(),
                 &quantity,
                 self.converter,
             );
